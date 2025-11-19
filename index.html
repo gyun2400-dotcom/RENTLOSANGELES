@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LA Rent Explorer</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* Layout with sidebar */
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+            color: white;
+            position: fixed;
+            height: 100vh;
+            left: 0;
+            top: 0;
+            overflow-y: auto;
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+        
+        .sidebar.mobile-hidden {
+            transform: translateX(-100%);
+        }
+        
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: white;
+        }
+        
+        .sidebar-menu {
+            padding: 1rem 0;
+        }
+        
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.5rem;
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            transition: all 0.2s;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            width: 100%;
+            text-align: left;
+            font-size: 1rem;
+        }
+        
+        .sidebar-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        
+        .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border-left: 4px solid white;
+            padding-left: calc(1.5rem - 4px);
+        }
+        
+        .sidebar-item svg {
+            width: 1.25rem;
+            height: 1.25rem;
+            flex-shrink: 0;
+        }
+        
+        .main-content {
+            flex: 1;
+            margin-left: 250px;
+            transition: margin-left 0.3s ease;
+        }
+        
+        .main-content.full-width {
+            margin-left: 0;
+        }
+        
+        .top-bar {
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+        
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            transition: background 0.2s;
+        }
+        
+        .mobile-menu-btn:hover {
+            background: #f3f4f6;
+        }
+        
+        .mobile-menu-btn svg {
+            width: 1.5rem;
+            height: 1.5rem;
+        }
+        
+        /* Dark mode for new layout */
+        body.dark-mode .sidebar {
+            background: linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%);
+        }
+        
+        body.dark-mode .top-bar {
+            background: #1f2937;
+            border-color: #374151;
+        }
+        
+        body.dark-mode .mobile-menu-btn:hover {
+            background: #374151;
+        }
+        
+        body.dark-mode .mobile-menu-btn svg {
+            color: #d1d5db;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            
+            .sidebar.mobile-visible {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .mobile-menu-btn {
+                display: block;
+            }
+        }
+        
+        /* Overlay for mobile */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 99;
+        }
+        
+        .sidebar-overlay.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>LA Rent Explorer</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <button onclick="showPage('home')" class="sidebar-item active" data-page="home">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    <span>Home</span>
+                </button>
+                
+                <button onclick="showPage('dashboard')" class="sidebar-item" data-page="dashboard">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </button>
+                
+                <button onclick="showPage('prediction')" class="sidebar-item" data-page="prediction">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Prediction</span>
+                </button>
+                
+                <button onclick="showPage('heatmap')" class="sidebar-item" data-page="heatmap">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                    </svg>
+                    <span>Heatmap</span>
+                </button>
+                
+                <button onclick="showPage('analysis')" class="sidebar-item" data-page="analysis">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                    </svg>
+                    <span>Analysis</span>
+                </button>
+                
+                <button onclick="showPage('methodology')" class="sidebar-item" data-page="methodology">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                    <span>Methodology</span>
+                </button>
+                
+                <button onclick="showPage('about')" class="sidebar-item" data-page="about">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>About</span>
+                </button>
+            </nav>
+        </aside>
+        
+        <!-- Overlay for mobile -->
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+        
+        <!-- Main Content Area -->
+        <div class="main-content" id="mainContent">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                
+                <div style="flex: 1;"></div>
+                
+                <button onclick="toggleDarkMode()" class="px-3 py-2 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors" id="darkModeBtn" title="Toggle dark mode (Press D)">
+                    🌙
+                </button>
+            </div>
+            
+            <!-- Page Content -->
+        <!-- Home Page -->
+        <div id="homePage" class="page-content">
+            <!-- Hero Section -->
+            <div class="relative bg-gradient-to-r from-blue-600 to-blue-800 text-white">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 md:py-32">
+                    <div class="text-center">
+                        <h1 class="text-4xl md:text-6xl font-bold mb-6">
+                            LA Rent Explorer
+                        </h1>
+                        <p class="text-xl md:text-2xl mb-8 text-blue-100">
+                            Data-Driven Insights Into Los Angeles Rental Prices
+                        </p>
+                        <p class="text-lg mb-12 max-w-2xl mx-auto">
+                            Analyze real rental market trends across Los Angeles using interactive charts, statistical modeling, and predictive analytics
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                            <button onclick="showPage('dashboard')" class="px-8 py-3 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition-all transform hover:scale-105">
+                                Start Exploring →
+                            </button>
+                            <button onclick="showPage('prediction')" class="px-8 py-3 bg-blue-700 text-white rounded-lg font-semibold hover:bg-blue-600 transition-all border-2 border-white">
+                                Try Prediction Tool
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Features -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+                <h2 class="text-3xl font-bold text-center mb-12">Key Features</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="p-6 rounded-xl bg-white shadow-lg hover:shadow-xl transition-shadow">
+                        <div class="h-12 w-12 text-blue-600 mb-4">📊</div>
+                        <h3 class="text-xl font-semibold mb-2">Interactive Dashboard</h3>
+                        <p class="text-gray-600">Compare neighborhoods with dynamic charts</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-white shadow-lg hover:shadow-xl transition-shadow">
+                        <div class="h-12 w-12 text-blue-600 mb-4">🧮</div>
+                        <h3 class="text-xl font-semibold mb-2">Rent Prediction</h3>
+                        <p class="text-gray-600">ML-powered rent estimation tool</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-white shadow-lg hover:shadow-xl transition-shadow">
+                        <div class="h-12 w-12 text-blue-600 mb-4">🗺️</div>
+                        <h3 class="text-xl font-semibold mb-2">Price Heatmap</h3>
+                        <p class="text-gray-600">Visual map of rental prices across LA</p>
+                    </div>
+                    <div class="p-6 rounded-xl bg-white shadow-lg hover:shadow-xl transition-shadow">
+                        <div class="h-12 w-12 text-blue-600 mb-4">📈</div>
+                        <h3 class="text-xl font-semibold mb-2">Statistical Analysis</h3>
+                        <p class="text-gray-600">Deep dive into market correlations</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project Summary -->
+            <div class="bg-blue-50 py-16">
+                <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <h2 class="text-3xl font-bold text-center mb-8">Why LA Rent Matters</h2>
+                    <div class="space-y-4 text-lg">
+                        <p>
+                            Los Angeles has one of the most dynamic and expensive rental markets in the United States. Understanding rental prices is crucial for:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 ml-4">
+                            <li>Renters looking for affordable neighborhoods</li>
+                            <li>Real estate investors analyzing market trends</li>
+                            <li>Policy makers studying housing affordability</li>
+                            <li>Researchers examining urban development patterns</li>
+                        </ul>
+                        <p class="mt-6">
+                            This platform combines real rental data with statistical modeling to provide actionable insights into the LA rental market.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboardPage" class="page-content hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">Market Dashboard</h1>
+                
+                <!-- Neighborhood Filter -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-8">
+                    <h3 class="text-xl font-semibold mb-4">Select Neighborhoods (Max 5)</h3>
+                    <div class="flex flex-wrap gap-2" id="neighborhoodFilters">
+                        <!-- Buttons will be generated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Neighborhood Comparison Chart -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-2xl font-semibold">Average Rent by Neighborhood</h2>
+                        <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                            Data: 2024
+                        </span>
+                    </div>
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="neighborhoodChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Scatter Plot Analysis -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-semibold">Rent vs. Income</h2>
+                            <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                                2024
+                            </span>
+                        </div>
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="incomeScatterChart"></canvas>
+                        </div>
+                        <p class="mt-4 text-sm text-gray-600">
+                            Higher income areas correlate with higher rent prices (r = 0.76)
+                        </p>
+                    </div>
+
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-semibold">Rent vs. Distance to Downtown</h2>
+                            <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                                2024
+                            </span>
+                        </div>
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="distanceScatterChart"></canvas>
+                        </div>
+                        <p class="mt-4 text-sm text-gray-600">
+                            Some premium neighborhoods maintain high rents despite distance
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Time Series Trends -->
+                <div class="p-6 rounded-xl bg-white shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-2xl font-semibold">6-Year Rent Trends</h2>
+                        <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                            2019-2024
+                        </span>
+                    </div>
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="timeSeriesChart"></canvas>
+                    </div>
+                    <div class="mt-4 space-y-2">
+                        <div class="p-3 rounded-lg bg-red-50">
+                            <p class="text-sm font-semibold text-red-600">2020: COVID-19 Pandemic Start</p>
+                            <p class="text-xs mt-1 text-gray-600">Rent briefly increased due to housing demand uncertainty</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-orange-50">
+                            <p class="text-sm font-semibold text-orange-600">2021: Pandemic Low Point</p>
+                            <p class="text-xs mt-1 text-gray-600">Rents decreased as people left cities during remote work</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-green-50">
+                            <p class="text-sm font-semibold text-green-600">2022: Market Recovery</p>
+                            <p class="text-xs mt-1 text-gray-600">Strong rebound as people returned to urban areas</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-purple-50">
+                            <p class="text-sm font-semibold text-purple-600">2023: Inflation Period</p>
+                            <p class="text-xs mt-1 text-gray-600">Rent increases accelerated due to inflation and housing shortage</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prediction Page -->
+        <div id="predictionPage" class="page-content hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">Rent Prediction Tool</h1>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Input Form -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-6">Property Details</h2>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Neighborhood</label>
+                                <select id="neighborhood" class="w-full px-4 py-2 rounded-lg border bg-white border-gray-300">
+                                    <option>Santa Monica</option>
+                                    <option selected>Koreatown</option>
+                                    <option>Downtown LA</option>
+                                    <option>Hollywood</option>
+                                    <option>Westwood</option>
+                                    <option>Culver City</option>
+                                    <option>Pasadena</option>
+                                    <option>Long Beach</option>
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">🛏️ Bedrooms</label>
+                                    <input type="number" id="bedrooms" value="2" min="0" max="5" class="w-full px-4 py-2 rounded-lg border bg-white border-gray-300">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">🛁 Bathrooms</label>
+                                    <input type="number" id="bathrooms" value="1" min="0" max="5" step="0.5" class="w-full px-4 py-2 rounded-lg border bg-white border-gray-300">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium mb-2">📐 Square Footage</label>
+                                <input type="number" id="sqft" value="850" min="300" max="3000" class="w-full px-4 py-2 rounded-lg border bg-white border-gray-300">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium mb-2">🏢 Building Type</label>
+                                <select id="buildingType" class="w-full px-4 py-2 rounded-lg border bg-white border-gray-300">
+                                    <option selected>Apartment</option>
+                                    <option>Condo</option>
+                                    <option>Studio</option>
+                                </select>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" id="parking" checked class="w-4 h-4">
+                                    <span>🚗 Parking Available</span>
+                                </label>
+                                
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" id="furnished" class="w-4 h-4">
+                                    <span>🛋️ Furnished</span>
+                                </label>
+                            </div>
+
+                            <button onclick="calculatePrediction()" class="w-full mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-all transform hover:scale-105">
+                                Calculate Predicted Rent
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Prediction Results -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-6">Prediction Results</h2>
+                        
+                        <div id="predictionResults" class="flex flex-col items-center justify-center h-full text-center py-12">
+                            <div class="text-6xl mb-4">🧮</div>
+                            <p class="text-gray-600">
+                                Fill out the property details and click "Calculate" to see the predicted rent
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Heatmap Page -->
+        <div id="heatmapPage" class="page-content hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">Interactive Rent Heatmap</h1>
+                
+                <!-- Search Bar -->
+                <div class="p-4 rounded-xl bg-white shadow-lg mb-6">
+                    <div class="flex items-center space-x-2">
+                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        <input
+                            type="text"
+                            id="heatmapSearch"
+                            placeholder="Search by neighborhood name or zip code..."
+                            class="flex-1 px-4 py-2 rounded-lg border bg-white border-gray-300"
+                            onkeyup="filterHeatmap()"
+                        />
+                        <button onclick="clearHeatmapSearch()" id="clearSearchBtn" class="hidden px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors">
+                            Clear
+                        </button>
+                    </div>
+                    <p id="searchResultCount" class="mt-2 text-sm text-gray-500 hidden"></p>
+                </div>
+
+                <!-- Info Box -->
+                <div class="p-3 rounded-lg mb-6 bg-blue-50 border-blue-200 border">
+                    <p class="text-sm">
+                        This heatmap is based on 2024 rental market data.
+                    </p>
+                </div>
+
+                <!-- Legend -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-6">
+                    <h3 class="font-semibold mb-4">Price Range Legend</h3>
+                    <div class="flex items-center flex-wrap gap-6">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded" style="background-color: #10B981;"></div>
+                            <span class="text-sm">Under $2,000</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded" style="background-color: #3B82F6;"></div>
+                            <span class="text-sm">$2,000 - $2,500</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded" style="background-color: #F59E0B;"></div>
+                            <span class="text-sm">$2,500 - $3,000</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded" style="background-color: #EF4444;"></div>
+                            <span class="text-sm">$3,000 - $3,500</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded" style="background-color: #DC2626;"></div>
+                            <span class="text-sm">Over $3,500</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map Visualization (Grid View) -->
+                <div class="p-6 rounded-xl bg-white shadow-lg">
+                    <h3 class="font-semibold mb-4">LA Neighborhoods by Average Rent</h3>
+                    <div id="heatmapGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        <!-- Cards will be generated by JavaScript -->
+                    </div>
+                    <div id="noResults" class="hidden text-center py-12">
+                        <p class="text-lg text-gray-600" id="noResultsText"></p>
+                        <button onclick="clearHeatmapSearch()" class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            Clear Search
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Key Insights -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h3 class="font-semibold mb-2 text-green-600">Most Affordable</h3>
+                        <p class="text-2xl font-bold">Long Beach</p>
+                        <p class="text-sm text-gray-500">Avg: $2,150/month</p>
+                    </div>
+                    
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h3 class="font-semibold mb-2 text-red-600">Most Expensive</h3>
+                        <p class="text-2xl font-bold">Santa Monica</p>
+                        <p class="text-sm text-gray-500">Avg: $3,850/month</p>
+                    </div>
+                    
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h3 class="font-semibold mb-2 text-blue-600">Most Available</h3>
+                        <p class="text-2xl font-bold">Long Beach</p>
+                        <p class="text-sm text-gray-500">312 units available</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="analysisPage" class="page-content hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">Statistical Analysis</h1>
+                
+                <!-- Correlation Analysis -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-8">
+                    <h2 class="text-2xl font-semibold mb-4">Correlation Analysis</h2>
+                    <p class="mb-6 text-gray-600">
+                        Understanding which factors have the strongest relationship with rent prices
+                    </p>
+                    
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="correlationChart"></canvas>
+                    </div>
+                    
+                    <div class="mt-6 p-4 rounded-lg bg-blue-50">
+                        <h3 class="font-semibold mb-2">Understanding Correlation (r)</h3>
+                        <ul class="text-sm space-y-1">
+                            <li>• r = 1.0: Perfect positive correlation</li>
+                            <li>• r = 0.7–0.9: Strong positive correlation</li>
+                            <li>• r = 0.4–0.6: Moderate positive correlation</li>
+                            <li>• r = –0.4 to –0.6: Moderate negative correlation</li>
+                            <li>• r = –0.7 to –0.9: Strong negative correlation</li>
+                            <li>• r = –1.0: Perfect negative correlation</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mt-4 p-4 rounded-lg bg-green-50">
+                        <h3 class="font-semibold mb-2">Interpreting the Sign</h3>
+                        <ul class="text-sm space-y-1">
+                            <li>• <strong>Positive values</strong> mean that higher values of the factor increase rent prices.</li>
+                            <li>• <strong>Negative values</strong> mean that higher values of the factor reduce rent prices.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Regression Modeling -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-8">
+                    <h2 class="text-2xl font-semibold mb-4">Regression Modeling</h2>
+                    <p class="mb-2 text-gray-600">
+                        Linear regression example: Relationship between square footage and monthly rent
+                    </p>
+                    <p class="mb-6 text-sm text-gray-500">
+                        Multivariate model: Rent ~ Square Footage + Bedrooms + Bathrooms + Neighborhood + Parking + Furnished
+                    </p>
+                    
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="regressionChart"></canvas>
+                    </div>
+                    
+                    <!-- Axis Explanation Box -->
+                    <div class="mt-4 p-4 rounded-lg bg-gray-50">
+                        <h3 class="font-semibold mb-3">Axis Explanation</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <span class="font-semibold">X-Axis:</span> Square Footage (sqft)
+                            </div>
+                            <div>
+                                <span class="font-semibold">Y-Axis:</span> Monthly Rent (USD/month)
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-lg bg-gray-50">
+                            <h4 class="font-semibold mb-1">R² Score</h4>
+                            <p class="text-3xl font-bold text-blue-600">0.82</p>
+                            <p class="text-sm text-gray-500 mt-1">Model explains 82% of variance</p>
+                        </div>
+                        
+                        <div class="p-4 rounded-lg bg-gray-50">
+                            <h4 class="font-semibold mb-1">RMSE</h4>
+                            <p class="text-3xl font-bold text-green-600">$245</p>
+                            <p class="text-sm text-gray-500 mt-1">Average prediction error</p>
+                        </div>
+                        
+                        <div class="p-4 rounded-lg bg-gray-50">
+                            <h4 class="font-semibold mb-1">MAE</h4>
+                            <p class="text-3xl font-bold text-orange-600">$198</p>
+                            <p class="text-sm text-gray-500 mt-1">Mean absolute error</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Metrics Explanation -->
+                    <div class="mt-4 p-4 rounded-lg bg-gray-50">
+                        <h3 class="font-semibold mb-2">Metrics Explanation</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                            <div>
+                                <span class="font-semibold">R² Score:</span> How well the model fits the data (0-1 scale, higher is better)
+                            </div>
+                            <div>
+                                <span class="font-semibold">RMSE:</span> Root Mean Square Error - penalizes large errors more heavily
+                            </div>
+                            <div>
+                                <span class="font-semibold">MAE:</span> Mean Absolute Error - average dollar amount the model is off by
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feature Importance -->
+                <div class="p-6 rounded-xl bg-white shadow-lg mb-8">
+                    <h2 class="text-2xl font-semibold mb-4">Feature Importance</h2>
+                    <p class="mb-6 text-gray-600">
+                        Relative impact of each variable on rent prediction
+                    </p>
+                    
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="featureImportanceChart"></canvas>
+                    </div>
+                    
+                    <!-- Feature Importance Explanation -->
+                    <div class="mt-4 p-4 rounded-lg bg-gray-50">
+                        <p class="text-sm">
+                            These values represent the relative importance of each feature in predicting rent prices. 
+                            A higher score means the model relies more on that variable when making predictions, while 
+                            a lower score indicates less influence. The scale is normalized (0–100) for easier comparison.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Limitations -->
+                <div class="p-6 rounded-xl bg-yellow-50 border-yellow-400 border-2">
+                    <h2 class="text-2xl font-semibold mb-4 flex items-center">
+                        ⚠️ Model Limitations
+                    </h2>
+                    <ul class="space-y-2">
+                        <li>• <strong>Sample-based data:</strong> Model trained on limited dataset, not comprehensive market data</li>
+                        <li>• <strong>Time sensitivity:</strong> Does not reflect real-time market fluctuations</li>
+                        <li>• <strong>Simplified features:</strong> Cannot capture all factors (e.g., exact location quality, building age, amenities)</li>
+                        <li>• <strong>Neighborhood categories:</strong> Broad categorization may miss micro-market variations</li>
+                        <li>• <strong>External factors:</strong> Economic changes, policy updates not automatically reflected</li>
+                    </ul>
+                    <p class="mt-4 font-semibold">
+                        This is a demonstration project for educational and portfolio purposes. Always consult real estate professionals for actual rental decisions.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div id="methodologyPage" class="page-content hidden">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">Methodology</h1>
+                
+                <div class="space-y-8">
+                    <!-- Data Collection -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">1. Data Collection</h2>
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="font-semibold mb-2">Data Sources</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Zillow Research datasets</li>
+                                    <li>RentCafe Market Reports</li>
+                                    <li>LA County Public Datasets</li>
+                                    <li>Web scraping from rental platforms</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Collection Period</h3>
+                                <p>Data collected from January 2019 - November 2024</p>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Sample Size</h3>
+                                <p>Approximately 2,500 rental listings across 8 major LA neighborhoods</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Cleaning -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">2. Data Cleaning & Preprocessing</h2>
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="font-semibold mb-2">Missing Values</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Removed listings with missing critical fields (rent, location, bedrooms)</li>
+                                    <li>Imputed missing square footage using bedroom-based averages</li>
+                                    <li>Filled parking/furnished data with "No" if unspecified</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Outlier Removal</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Removed listings below $800/month (likely errors)</li>
+                                    <li>Removed listings above $8,000/month (luxury outliers)</li>
+                                    <li>Applied IQR method to filter extreme values</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Standardization</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Unified neighborhood naming conventions</li>
+                                    <li>Converted all currency to USD</li>
+                                    <li>Normalized square footage units</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Statistical Modeling -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">3. Statistical Modeling</h2>
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="font-semibold mb-2">Model Type</h3>
+                                <p>Multivariate Linear Regression</p>
+                                <div class="mt-2 p-3 rounded bg-gray-100 font-mono text-sm">
+                                    Rent = β₀ + β₁(sqft) + β₂(bedrooms) + β₃(bathrooms) + β₄(neighborhood) + β₅(parking) + β₆(furnished) + ε
+                                </div>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Train/Test Split</h3>
+                                <p>80% training data / 20% testing data</p>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Validation Metrics</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li><strong>R² Score:</strong> 0.82 (good fit)</li>
+                                    <li><strong>RMSE:</strong> $245 (acceptable error range)</li>
+                                    <li><strong>MAE:</strong> $198 (mean absolute error)</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Cross-Validation</h3>
+                                <p>5-fold cross-validation to ensure model stability</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visualization Tools -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">4. Visualization & Tech Stack</h2>
+                        <div class="space-y-3">
+                            <div>
+                                <h3 class="font-semibold mb-2">Frontend</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>HTML5, CSS3, JavaScript (ES6+)</li>
+                                    <li>Custom CSS (Tailwind-inspired)</li>
+                                    <li>Chart.js for data visualization</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Data Analysis</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Python (Pandas, NumPy)</li>
+                                    <li>Scikit-learn for ML modeling</li>
+                                    <li>Matplotlib/Seaborn for exploratory analysis</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Deployment</h3>
+                                <ul class="list-disc list-inside space-y-1 ml-4">
+                                    <li>Static hosting (compatible with GitHub Pages, Netlify, Vercel)</li>
+                                    <li>Responsive design for all devices</li>
+                                    <li>Progressive enhancement approach</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Future Improvements -->
+                    <div class="p-6 rounded-xl bg-blue-50 border-blue-400 border-2">
+                        <h2 class="text-2xl font-semibold mb-4">🚀 Future Improvements</h2>
+                        <ul class="space-y-2">
+                            <li>• Integrate real-time API for live market data</li>
+                            <li>• Add more sophisticated ML models (Random Forest, XGBoost)</li>
+                            <li>• Include time-series forecasting for future rent predictions</li>
+                            <li>• Expand to more LA neighborhoods and surrounding areas</li>
+                            <li>• Add user accounts to save favorite neighborhoods</li>
+                            <li>• Implement comparative market analysis tools</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="aboutPage" class="page-content hidden">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-4xl font-bold mb-8">About This Project</h1>
+                
+                <div class="space-y-8">
+                    <!-- Project Overview -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Project Overview</h2>
+                        <p class="mb-4">
+                            LA Rent Explorer is a comprehensive data science portfolio project that demonstrates skills in data analysis, 
+                            statistical modeling, and web development. This platform provides data-driven insights into the Los Angeles 
+                            rental market through interactive visualizations and predictive analytics.
+                        </p>
+                        <p>
+                            The goal is to make rental market data accessible and understandable for renters, investors, and researchers 
+                            interested in LA housing trends.
+                        </p>
+                    </div>
+
+                    <!-- Creator Info -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">About the Creator</h2>
+                        <div class="space-y-3">
+                            <p><strong>Name:</strong> Glen Yun</p>
+                            <p><strong>Institution:</strong> Pasadena City College (PCC)</p>
+                            <p><strong>Focus Areas:</strong> Data Analysis, Machine Learning, Statistical Modeling, Full-Stack Development</p>
+                            <p class="mt-4">
+                                This project was created as part of a data science portfolio to demonstrate proficiency in:
+                            </p>
+                            <ul class="list-disc list-inside space-y-1 ml-4 mt-2">
+                                <li>Data collection and preprocessing</li>
+                                <li>Statistical analysis and visualization</li>
+                                <li>Machine learning model development</li>
+                                <li>Web application development</li>
+                                <li>UI/UX design principles</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Technologies Used -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Technologies Used</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <h3 class="font-semibold mb-2">Frontend</h3>
+                                <ul class="space-y-1">
+                                    <li>• HTML5 & CSS3</li>
+                                    <li>• JavaScript (ES6+)</li>
+                                    <li>• Chart.js</li>
+                                    <li>• Responsive Design</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2">Data Science</h3>
+                                <ul class="space-y-1">
+                                    <li>• Python</li>
+                                    <li>• Pandas & NumPy</li>
+                                    <li>• Scikit-learn</li>
+                                    <li>• Matplotlib</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Key Features -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Key Features</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="p-4 rounded-lg bg-blue-50">
+                                <h3 class="font-semibold mb-2 flex items-center">
+                                    📊 Interactive Dashboard
+                                </h3>
+                                <p class="text-sm">
+                                    Compare multiple neighborhoods side-by-side with dynamic charts showing rent trends, 
+                                    population density, and income correlations.
+                                </p>
+                            </div>
+                            
+                            <div class="p-4 rounded-lg bg-green-50">
+                                <h3 class="font-semibold mb-2 flex items-center">
+                                    🧮 Rent Prediction Tool
+                                </h3>
+                                <p class="text-sm">
+                                    ML-powered prediction tool using multivariate linear regression to estimate rental prices 
+                                    based on property features.
+                                </p>
+                            </div>
+                            
+                            <div class="p-4 rounded-lg bg-orange-50">
+                                <h3 class="font-semibold mb-2 flex items-center">
+                                    🗺️ Interactive Heatmap
+                                </h3>
+                                <p class="text-sm">
+                                    Visual representation of rent prices across LA neighborhoods with color-coded pricing 
+                                    and detailed neighborhood statistics.
+                                </p>
+                            </div>
+                            
+                            <div class="p-4 rounded-lg bg-purple-50">
+                                <h3 class="font-semibold mb-2 flex items-center">
+                                    📈 Statistical Analysis
+                                </h3>
+                                <p class="text-sm">
+                                    Deep-dive correlation analysis, regression modeling, and feature importance visualization 
+                                    for data science enthusiasts.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Disclaimer -->
+                    <div class="p-6 rounded-xl bg-yellow-50 border-yellow-400 border-2">
+                        <h2 class="text-xl font-semibold mb-3">⚠️ Important Disclaimer</h2>
+                        <p class="mb-3">
+                            This is a <strong>portfolio demonstration project</strong> created for educational purposes. 
+                            While the statistical methods and models are legitimate, the data is based on limited samples 
+                            and may not reflect current market conditions.
+                        </p>
+                        <p>
+                            <strong>Do not use this tool for actual rental decisions.</strong> Always consult with licensed 
+                            real estate professionals, review current market listings, and conduct thorough research before 
+                            making any housing decisions.
+                        </p>
+                    </div>
+
+                    <!-- Acknowledgments -->
+                    <div class="p-6 rounded-xl bg-white shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Acknowledgments</h2>
+                        <p class="mb-3">
+                            Special thanks to:
+                        </p>
+                        <ul class="space-y-2">
+                            <li>• Pasadena City College Data Science Program</li>
+                            <li>• Open-source contributors (Chart.js, and web development communities)</li>
+                            <li>• Public data providers (Zillow, RentCafe, LA County)</li>
+                            <li>• The data science and developer communities</li>
+                        </ul>
+                    </div>
+
+                    <!-- Call to Action -->
+                    <div class="p-8 rounded-xl bg-gradient-to-r from-blue-600 to-blue-800 text-white text-center">
+                        <h2 class="text-2xl font-bold mb-4">Interested in collaborating?</h2>
+                        <p class="mb-6">
+                            I'm always open to discussing data science projects, web development opportunities, 
+                            or potential collaborations.
+                        </p>
+                        <button class="px-8 py-3 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition-all transform hover:scale-105">
+                            Get in Touch →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
